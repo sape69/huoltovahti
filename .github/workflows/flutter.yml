@@ -25,6 +25,54 @@ jobs:
       - name: Generate Android and Web folders
         run: flutter create --platforms=android,web --project-name=huoltovahti --org=com .
 
+      - name: Configure Firebase Android plugin
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          config_path = Path("android/app/google-services.json")
+          gradle_path = Path("android/app/build.gradle.kts")
+
+          if not config_path.exists():
+              raise SystemExit("Firebase google-services.json is missing.")
+
+          if not gradle_path.exists():
+              raise SystemExit("Android app build.gradle.kts is missing.")
+
+          config = json.loads(config_path.read_text())
+          package_names = [
+              client.get("client_info", {})
+                    .get("android_client_info", {})
+                    .get("package_name")
+              for client in config.get("client", [])
+          ]
+
+          if "com.huoltovahti" not in package_names:
+              raise SystemExit(
+                  "Firebase package name does not match com.huoltovahti."
+              )
+
+          gradle = gradle_path.read_text()
+          plugin_id = 'id("com.google.gms.google-services")'
+
+          if plugin_id not in gradle:
+              marker = 'id("com.android.application")'
+              if marker not in gradle:
+                  raise SystemExit(
+                      "Could not find Android application plugin."
+                  )
+
+              gradle = gradle.replace(
+                  marker,
+                  marker + '\n    id("com.google.gms.google-services") version "4.6.0"',
+                  1,
+              )
+              gradle_path.write_text(gradle)
+
+          print("Firebase Android configuration verified.")
+          PY
+
       - name: Install dependencies
         run: flutter pub get
 
