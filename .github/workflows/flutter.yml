@@ -23,7 +23,7 @@ jobs:
           cache: true
 
       - name: Generate Android and Web folders
-        run: flutter create --platforms=android,web --project-name=huoltovahti .
+        run: flutter create --platforms=android,web --project-name=huoltovahti --org=com .
 
       - name: Install dependencies
         run: flutter pub get
