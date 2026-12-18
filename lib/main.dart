@@ -1,6 +1,8 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import 'pages/work_orders_page.dart';
+
 void main() {
   runApp(const HuoltoVahtiApp());
 }
@@ -138,7 +140,7 @@ class _MainPageState extends State<MainPage> {
         index: selectedIndex,
         children: [
           dashboard(),
-          workOrders(),
+          const WorkOrdersPage(),
           locations(),
           equipment(),
           reports(),
@@ -267,12 +269,7 @@ class _MainPageState extends State<MainPage> {
               child: quickAction(
                 Icons.add_task,
                 t('Uusi työ', 'New job'),
-                () => showMessage(
-                  t(
-                    'Työn luonti lisätään seuraavassa vaiheessa.',
-                    'Job creation will be added next.',
-                  ),
-                ),
+                () => setState(() => selectedIndex = 1),
               ),
             ),
             const SizedBox(width: 10),
@@ -456,22 +453,6 @@ class _MainPageState extends State<MainPage> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget workOrders() {
-    return simplePage(
-      t('Työtehtävät', 'Work orders'),
-      t(
-        'Yrityksen huolto- ja tarkastustyöt.',
-        'Company maintenance and inspection jobs.',
-      ),
-      Icons.assignment,
-      t('Ei vielä työtehtäviä', 'No work orders yet'),
-      t(
-        'Luo ensimmäinen työtehtävä myöhemmin.',
-        'Create your first work order soon.',
       ),
     );
   }
