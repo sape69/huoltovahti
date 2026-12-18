@@ -1,3 +1,4 @@
+
 name: huoltovahti
 description: Maintenance and inspection management for small businesses.
 publish_to: "none"
@@ -9,6 +10,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.0.0
 
 dev_dependencies:
   flutter_test:
