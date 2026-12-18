@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   runApp(const HuoltoVahtiApp());
@@ -203,7 +204,6 @@ class _MainPageState extends State<MainPage> {
           style: TextStyle(color: muted),
         ),
         const SizedBox(height: 22),
-
         Row(
           children: [
             Expanded(
@@ -247,9 +247,7 @@ class _MainPageState extends State<MainPage> {
             ),
           ],
         ),
-
         const SizedBox(height: 26),
-
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -260,14 +258,10 @@ class _MainPageState extends State<MainPage> {
             ),
           ],
         ),
-
         ...tasks.map((task) => taskCard(task)),
-
         const SizedBox(height: 24),
-
         sectionTitle(t('Pikatoiminnot', 'Quick actions')),
         const SizedBox(height: 12),
-
         Row(
           children: [
             Expanded(
@@ -275,8 +269,10 @@ class _MainPageState extends State<MainPage> {
                 Icons.add_task,
                 t('Uusi työ', 'New job'),
                 () => showMessage(
-                  t('Työn luonti lisätään seuraavassa vaiheessa.',
-                      'Job creation will be added next.'),
+                  t(
+                    'Työn luonti lisätään seuraavassa vaiheessa.',
+                    'Job creation will be added next.',
+                  ),
                 ),
               ),
             ),
@@ -286,8 +282,10 @@ class _MainPageState extends State<MainPage> {
                 Icons.qr_code_scanner,
                 t('Skannaa QR', 'Scan QR'),
                 () => showMessage(
-                  t('QR-skannaus lisätään seuraavassa vaiheessa.',
-                      'QR scanning will be added next.'),
+                  t(
+                    'QR-skannaus lisätään seuraavassa vaiheessa.',
+                    'QR scanning will be added next.',
+                  ),
                 ),
               ),
             ),
@@ -301,8 +299,10 @@ class _MainPageState extends State<MainPage> {
                 Icons.add_location_alt_outlined,
                 t('Uusi kohde', 'New location'),
                 () => showMessage(
-                  t('Kohteen luonti lisätään seuraavassa vaiheessa.',
-                      'Location creation will be added next.'),
+                  t(
+                    'Kohteen luonti lisätään seuraavassa vaiheessa.',
+                    'Location creation will be added next.',
+                  ),
                 ),
               ),
             ),
@@ -464,12 +464,16 @@ class _MainPageState extends State<MainPage> {
   Widget workOrders() {
     return simplePage(
       t('Työtehtävät', 'Work orders'),
-      t('Yrityksen huolto- ja tarkastustyöt.',
-          'Company maintenance and inspection jobs.'),
+      t(
+        'Yrityksen huolto- ja tarkastustyöt.',
+        'Company maintenance and inspection jobs.',
+      ),
       Icons.assignment,
       t('Ei vielä työtehtäviä', 'No work orders yet'),
-      t('Luo ensimmäinen työtehtävä myöhemmin.',
-          'Create your first work order soon.'),
+      t(
+        'Luo ensimmäinen työtehtävä myöhemmin.',
+        'Create your first work order soon.',
+      ),
     );
   }
 
@@ -479,8 +483,10 @@ class _MainPageState extends State<MainPage> {
       t('Yrityksen huoltokohteet.', 'Company maintenance locations.'),
       Icons.location_on,
       t('Ei vielä kohteita', 'No locations yet'),
-      t('Lisää ensimmäinen kohde myöhemmin.',
-          'Add your first location soon.'),
+      t(
+        'Lisää ensimmäinen kohde myöhemmin.',
+        'Add your first location soon.',
+      ),
     );
   }
 
@@ -490,19 +496,26 @@ class _MainPageState extends State<MainPage> {
       t('Kaikki huollettavat laitteet.', 'All maintained equipment.'),
       Icons.precision_manufacturing,
       t('Ei vielä laitteita', 'No equipment yet'),
-      t('Lisää ensimmäinen laite myöhemmin.',
-          'Add your first equipment soon.'),
+      t(
+        'Lisää ensimmäinen laite myöhemmin.',
+        'Add your first equipment soon.',
+      ),
     );
   }
 
   Widget reports() {
     return simplePage(
       t('Raportit', 'Reports'),
-      t('Huoltojen ja tarkastusten raportit.', 'Maintenance and inspection reports.'),
+      t(
+        'Huoltojen ja tarkastusten raportit.',
+        'Maintenance and inspection reports.',
+      ),
       Icons.description,
       t('Raportteja ei vielä ole', 'No reports yet'),
-      t('Valmiit työraportit näkyvät täällä.',
-          'Completed work reports will appear here.'),
+      t(
+        'Valmiit työraportit näkyvät täällä.',
+        'Completed work reports will appear here.',
+      ),
     );
   }
 
