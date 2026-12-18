@@ -29,18 +29,19 @@ jobs:
         run: |
           python3 - <<'PY'
           import json
+          import re
           from pathlib import Path
 
           config_path = Path("android/app/google-services.json")
-          gradle_path = Path("android/app/build.gradle.kts")
+          settings_path = Path("android/settings.gradle.kts")
+          app_path = Path("android/app/build.gradle.kts")
 
-          if not config_path.exists():
-              raise SystemExit("Firebase google-services.json is missing.")
-
-          if not gradle_path.exists():
-              raise SystemExit("Android app build.gradle.kts is missing.")
+          for path in (config_path, settings_path, app_path):
+              if not path.exists():
+                  raise SystemExit(f"Required file missing: {path}")
 
           config = json.loads(config_path.read_text())
+
           package_names = [
               client.get("client_info", {})
                     .get("android_client_info", {})
@@ -53,22 +54,44 @@ jobs:
                   "Firebase package name does not match com.huoltovahti."
               )
 
-          gradle = gradle_path.read_text()
-          plugin_id = 'id("com.google.gms.google-services")'
+          settings = settings_path.read_text()
+          plugin_declaration = (
+              'id("com.google.gms.google-services") '
+              'version "4.6.0" apply false'
+          )
 
-          if plugin_id not in gradle:
+          if "com.google.gms.google-services" not in settings:
+              match = re.search(r'plugins\s*\{', settings)
+
+              if not match:
+                  raise SystemExit(
+                      "Could not find plugins block in settings.gradle.kts."
+                  )
+
+              insert_at = match.end()
+              settings = (
+                  settings[:insert_at]
+                  + "\n    " + plugin_declaration
+                  + settings[insert_at:]
+              )
+              settings_path.write_text(settings)
+
+          app_gradle = app_path.read_text()
+
+          if 'id("com.google.gms.google-services")' not in app_gradle:
               marker = 'id("com.android.application")'
-              if marker not in gradle:
+
+              if marker not in app_gradle:
                   raise SystemExit(
                       "Could not find Android application plugin."
                   )
 
-              gradle = gradle.replace(
+              app_gradle = app_gradle.replace(
                   marker,
-                  marker + '\n    id("com.google.gms.google-services") version "4.6.0"',
+                  marker + '\n    id("com.google.gms.google-services")',
                   1,
               )
-              gradle_path.write_text(gradle)
+              app_path.write_text(app_gradle)
 
           print("Firebase Android configuration verified.")
           PY
