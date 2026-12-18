@@ -1,0 +1,497 @@
+
+import 'package:material_ui/material_ui.dart';
+
+import '../models/work_order.dart';
+
+class WorkOrdersPage extends StatefulWidget {
+  const WorkOrdersPage({super.key});
+
+  @override
+  State<WorkOrdersPage> createState() => _WorkOrdersPageState();
+}
+
+class _WorkOrdersPageState extends State<WorkOrdersPage> {
+  final List<WorkOrder> _orders = [];
+
+  final Color primary = const Color(0xFF3157D5);
+  final Color dark = const Color(0xFF17233C);
+  final Color muted = const Color(0xFF778198);
+
+  Future<void> _addWorkOrder() async {
+    final result = await showDialog<WorkOrder>(
+      context: context,
+      builder: (context) => const _WorkOrderDialog(),
+    );
+
+    if (result != null && mounted) {
+      setState(() {
+        _orders.insert(0, result);
+      });
+    }
+  }
+
+  void _changeStatus(WorkOrder order, WorkOrderStatus status) {
+    setState(() {
+      final index = _orders.indexWhere((item) => item.id == order.id);
+
+      if (index != -1) {
+        _orders[index] = order.copyWith(status: status);
+      }
+    });
+  }
+
+  String _statusText(WorkOrderStatus status) {
+    switch (status) {
+      case WorkOrderStatus.open:
+        return 'Avoin';
+      case WorkOrderStatus.inProgress:
+        return 'Käynnissä';
+      case WorkOrderStatus.completed:
+        return 'Valmis';
+    }
+  }
+
+  Color _statusColor(WorkOrderStatus status) {
+    switch (status) {
+      case WorkOrderStatus.open:
+        return const Color(0xFF3157D5);
+      case WorkOrderStatus.inProgress:
+        return const Color(0xFFE39A32);
+      case WorkOrderStatus.completed:
+        return const Color(0xFF159C85);
+    }
+  }
+
+  String _dateText(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final year = date.year.toString();
+
+    return '$day.$month.$year';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final openCount = _orders
+        .where((order) => order.status == WorkOrderStatus.open)
+        .length;
+
+    final progressCount = _orders
+        .where((order) => order.status == WorkOrderStatus.inProgress)
+        .length;
+
+    final overdueCount = _orders.where((order) => order.isOverdue).length;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F6FA),
+      body: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Työtehtävät',
+                      style: TextStyle(
+                        color: dark,
+                        fontSize: 25,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      'Hallitse yrityksen huolto- ja tarkastustöitä.',
+                      style: TextStyle(color: muted),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton.filled(
+                onPressed: _addWorkOrder,
+                tooltip: 'Uusi työtehtävä',
+                icon: const Icon(Icons.add),
+              ),
+            ],
+          ),
+          const SizedBox(height: 22),
+          Row(
+            children: [
+              Expanded(
+                child: _statCard('Avoimet', openCount.toString(),
+                    Icons.assignment_outlined, primary),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _statCard(
+                  'Käynnissä',
+                  progressCount.toString(),
+                  Icons.engineering,
+                  const Color(0xFFE39A32),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _statCard(
+                  'Myöhässä',
+                  overdueCount.toString(),
+                  Icons.warning_amber_rounded,
+                  const Color(0xFFE36A55),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Kaikki työtehtävät',
+                style: TextStyle(
+                  color: dark,
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Text(
+                '${_orders.length} kpl',
+                style: TextStyle(color: muted, fontSize: 12),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (_orders.isEmpty)
+            _emptyState()
+          else
+            ..._orders.map(
+              (order) => _orderCard(order),
+            ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _addWorkOrder,
+        backgroundColor: primary,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add),
+        label: const Text('Uusi työ'),
+      ),
+    );
+  }
+
+  Widget _statCard(
+    String title,
+    String value,
+    IconData icon,
+    Color color,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: const Color(0xFFECEEF4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color, size: 21),
+          const SizedBox(height: 10),
+          Text(
+            value,
+            style: TextStyle(
+              color: dark,
+              fontSize: 23,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          Text(
+            title,
+            style: TextStyle(color: muted, fontSize: 10),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _emptyState() {
+    return Container(
+      padding: const EdgeInsets.all(28),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        children: [
+          Icon(
+            Icons.assignment_outlined,
+            size: 48,
+            color: primary,
+          ),
+          const SizedBox(height: 15),
+          Text(
+            'Ei vielä työtehtäviä',
+            style: TextStyle(
+              color: dark,
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Luo ensimmäinen työtehtävä painamalla Uusi työ.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: muted),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _orderCard(WorkOrder order) {
+    final color = order.isOverdue
+        ? const Color(0xFFE36A55)
+        : _statusColor(order.status);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFECEEF4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  order.title,
+                  style: TextStyle(
+                    color: dark,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                  ),
+                ),
+              ),
+              PopupMenuButton<WorkOrderStatus>(
+                tooltip: 'Vaihda tilaa',
+                onSelected: (status) => _changeStatus(order, status),
+                itemBuilder: (context) => [
+                  const PopupMenuItem(
+                    value: WorkOrderStatus.open,
+                    child: Text('Avoin'),
+                  ),
+                  const PopupMenuItem(
+                    value: WorkOrderStatus.inProgress,
+                    child: Text('Käynnissä'),
+                  ),
+                  const PopupMenuItem(
+                    value: WorkOrderStatus.completed,
+                    child: Text('Valmis'),
+                  ),
+                ],
+                child: Icon(Icons.more_vert, color: muted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Icon(Icons.location_on_outlined, size: 16, color: muted),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  order.location,
+                  style: TextStyle(color: muted, fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+          if (order.description.isNotEmpty) ...[
+            const SizedBox(height: 9),
+            Text(
+              order.description,
+              style: TextStyle(color: dark, fontSize: 13),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Icon(Icons.calendar_today_outlined, size: 15, color: color),
+              const SizedBox(width: 5),
+              Text(
+                'Määräpäivä ${_dateText(order.dueDate)}',
+                style: TextStyle(
+                  color: color,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  order.isOverdue ? 'Myöhässä' : _statusText(order.status),
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WorkOrderDialog extends StatefulWidget {
+  const _WorkOrderDialog();
+
+  @override
+  State<_WorkOrderDialog> createState() => _WorkOrderDialogState();
+}
+
+class _WorkOrderDialogState extends State<_WorkOrderDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _titleController = TextEditingController();
+  final _locationController = TextEditingController();
+  final _descriptionController = TextEditingController();
+
+  DateTime _dueDate = DateTime.now().add(const Duration(days: 7));
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _locationController.dispose();
+    _descriptionController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _selectDate() async {
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _dueDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+    );
+
+    if (selected != null && mounted) {
+      setState(() {
+        _dueDate = selected;
+      });
+    }
+  }
+
+  void _save() {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    final now = DateTime.now();
+
+    final order = WorkOrder(
+      id: now.microsecondsSinceEpoch.toString(),
+      title: _titleController.text.trim(),
+      location: _locationController.text.trim(),
+      description: _descriptionController.text.trim(),
+      dueDate: _dueDate,
+      createdAt: now,
+    );
+
+    Navigator.of(context).pop(order);
+  }
+
+  String _dateText(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    return '$day.$month.${date.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Uusi työtehtävä'),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: _titleController,
+                decoration: const InputDecoration(
+                  labelText: 'Työn nimi *',
+                  hintText: 'Esim. Ilmanvaihdon tarkastus',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Anna työtehtävän nimi.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _locationController,
+                decoration: const InputDecoration(
+                  labelText: 'Kohde *',
+                  hintText: 'Esim. Kiinteistö A',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Anna kohteen nimi.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _descriptionController,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Työn kuvaus',
+                  hintText: 'Lisätiedot työstä...',
+                  border: OutlineInputBorder(),
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
+                onPressed: _selectDate,
+                icon: const Icon(Icons.calendar_month),
+                label: Text('Määräpäivä: ${_dateText(_dueDate)}'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Peruuta'),
+        ),
+        FilledButton(
+          onPressed: _save,
+          child: const Text('Tallenna työ'),
+        ),
+      ],
+    );
+  }
+}
