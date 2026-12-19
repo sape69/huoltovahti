@@ -12,7 +12,12 @@
           "package_name": "com.huoltovahti"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "456039292976-kqq2uiqoo7pavddsbmfk4na8i43ui0fb.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyA3a08URSMnO3J9gfHYd504bV2R0GrzV3s"
@@ -20,7 +25,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "456039292976-kqq2uiqoo7pavddsbmfk4na8i43ui0fb.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
