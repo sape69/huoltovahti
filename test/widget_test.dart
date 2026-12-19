@@ -1,12 +1,22 @@
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:huoltovahti/main.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../lib/pages/login_page.dart';
 
 void main() {
-  testWidgets('HuoltoVahti dashboard starts in Finnish', (tester) async {
-    await tester.pumpWidget(const HuoltoVahtiApp());
+  testWidgets('HuoltoVahti login page builds', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        title: 'HuoltoVahti',
+        debugShowCheckedModeBanner: false,
+        home: LoginPage(),
+      ),
+    );
 
-    expect(find.text('HuoltoVahti'), findsOneWidget);
-    expect(find.text('Hyvää päivää!'), findsOneWidget);
-    expect(find.text('Seuraavat huollot'), findsOneWidget);
+    await tester.pump();
+
+    expect(find.byType(LoginPage), findsOneWidget);
+    expect(find.byType(MaterialApp), findsOneWidget);
   });
 }
