@@ -1,9 +1,12 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import 'firebase_options.dart';
+import 'pages/login_page.dart';
 import 'pages/work_orders_page.dart';
+import 'services/auth_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,7 +35,43 @@ class HuoltoVahtiApp extends StatelessWidget {
         ),
         fontFamily: 'Roboto',
       ),
-      home: const MainPage(),
+      home: const AuthGate(),
+    );
+  }
+}
+
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: AuthService.authStateChanges,
+      initialData: AuthService.currentUser,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const Scaffold(
+            body: Center(
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+
+        if (snapshot.hasError) {
+          return const Scaffold(
+            body: Center(
+              child: Text('Kirjautumistilan tarkistaminen epäonnistui.'),
+            ),
+          );
+        }
+
+        if (snapshot.data == null) {
+          return const LoginPage();
+        }
+
+        return const MainPage();
+      },
     );
   }
 }
@@ -47,6 +86,7 @@ class MainPage extends StatefulWidget {
 class _MainPageState extends State<MainPage> {
   int selectedIndex = 0;
   bool english = false;
+  bool signingOut = false;
 
   String t(String fi, String en) => english ? en : fi;
 
@@ -85,6 +125,29 @@ class _MainPageState extends State<MainPage> {
         t('Laitteet', 'Equipment'),
         t('Raportit', 'Reports'),
       ];
+
+  Future<void> _signOut() async {
+    if (signingOut) return;
+
+    setState(() => signingOut = true);
+
+    try {
+      await AuthService.signOut();
+    } catch (_) {
+      if (mounted) {
+        showMessage(
+          t(
+            'Uloskirjautuminen epäonnistui.',
+            'Sign out failed.',
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => signingOut = false);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -140,6 +203,27 @@ class _MainPageState extends State<MainPage> {
               t('Ilmoitukset tulevat myöhemmin.', 'Notifications coming soon.'),
             ),
             icon: const Icon(Icons.notifications_none),
+          ),
+          PopupMenuButton<String>(
+            tooltip: t('Tili', 'Account'),
+            onSelected: (value) {
+              if (value == 'signout') {
+                _signOut();
+              }
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem<String>(
+                value: 'signout',
+                child: Row(
+                  children: [
+                    const Icon(Icons.logout),
+                    const SizedBox(width: 10),
+                    Text(t('Kirjaudu ulos', 'Sign out')),
+                  ],
+                ),
+              ),
+            ],
+            icon: const Icon(Icons.account_circle_outlined),
           ),
           const SizedBox(width: 8),
         ],
