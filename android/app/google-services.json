@@ -14,11 +14,11 @@
       },
       "oauth_client": [
         {
-          "client_id": "456039292976-c2ja646ssbpmj1k2iskvvs633ec3vtka.apps.googleusercontent.com",
+          "client_id": "456039292976-pfoa0vepnerp15nmkhd3js5367p5ne1u.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.huoltovahti",
-            "certificate_hash": "e857b009bab9f310b99d59b4337e7fbdf03efeb5"
+            "certificate_hash": "4dbd88b8aed44fc87fcf01a964b65ce62284fe1b"
           }
         },
         {
