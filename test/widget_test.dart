@@ -1,8 +1,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../lib/pages/login_page.dart';
+import 'package:huoltovahti/pages/login_page.dart';
 
 void main() {
   testWidgets('HuoltoVahti login page builds', (WidgetTester tester) async {
