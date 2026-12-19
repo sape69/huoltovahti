@@ -96,6 +96,11 @@ jobs:
           print("Firebase Android configuration verified.")
           PY
 
+      - name: Print Android signing fingerprints
+        run: |
+          cd android
+          ./gradlew signingReport
+
       - name: Install dependencies
         run: flutter pub get
 
