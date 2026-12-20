@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/work_order.dart';
+import '../services/company_service.dart';
 
 class WorkOrdersPage extends StatefulWidget {
   const WorkOrdersPage({super.key});
@@ -12,14 +13,11 @@ class WorkOrdersPage extends StatefulWidget {
 }
 
 class _WorkOrdersPageState extends State<WorkOrdersPage> {
-  // Ensimmäisen testiyrityksen tunnus.
-  static const String _companyId = 'huoltovahti-demo';
+  late final Future<CompanyAccess?> _companyFuture;
 
-  late final CollectionReference<Map<String, dynamic>>
-      _ordersCollection;
+  String? _companyId;
 
-  late final Stream<QuerySnapshot<Map<String, dynamic>>>
-      _ordersStream;
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _ordersStream;
 
   final Color primary = const Color(0xFF3157D5);
   final Color dark = const Color(0xFF17233C);
@@ -28,18 +26,40 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   @override
   void initState() {
     super.initState();
+    _companyFuture = CompanyService.loadCurrentCompany();
+  }
 
-    _ordersCollection = FirebaseFirestore.instance
+  void _initializeCompanyStream(CompanyAccess company) {
+    if (_companyId == company.companyId && _ordersStream != null) {
+      return;
+    }
+
+    _companyId = company.companyId;
+
+    _ordersStream = FirebaseFirestore.instance
         .collection('companies')
-        .doc(_companyId)
-        .collection('workOrders');
-
-    _ordersStream = _ordersCollection
+        .doc(company.companyId)
+        .collection('workOrders')
         .orderBy('createdAt', descending: true)
         .snapshots();
   }
 
+  CollectionReference<Map<String, dynamic>> get _ordersCollection {
+    final companyId = _companyId;
+
+    if (companyId == null) {
+      throw StateError('Yritystä ei ole valittu.');
+    }
+
+    return FirebaseFirestore.instance
+        .collection('companies')
+        .doc(companyId)
+        .collection('workOrders');
+  }
+
   Future<void> _addWorkOrder() async {
+    if (_companyId == null) return;
+
     final result = await showDialog<WorkOrder>(
       context: context,
       builder: (context) => const _WorkOrderDialog(),
@@ -61,9 +81,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              'Tallennus epäonnistui: $error',
-            ),
+            content: Text('Tallennus epäonnistui: $error'),
           ),
         );
       }
@@ -125,41 +143,70 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F6FA),
-      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: _ordersStream,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  'Työtehtävien lataaminen epäonnistui.\n'
-                  '${snapshot.error}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: dark),
-                ),
-              ),
-            );
-          }
-
-          if (snapshot.connectionState == ConnectionState.waiting) {
+      body: FutureBuilder<CompanyAccess?>(
+        future: _companyFuture,
+        builder: (context, companySnapshot) {
+          if (companySnapshot.connectionState ==
+              ConnectionState.waiting) {
             return const Center(
               child: CircularProgressIndicator(),
             );
           }
 
-          final orders = snapshot.data!.docs.map((document) {
-            return WorkOrder.fromMap(
-              document.id,
-              document.data(),
+          if (companySnapshot.hasError) {
+            return _message(
+              'Yrityksen tietojen lataaminen epäonnistui.\n'
+              '${companySnapshot.error}',
             );
-          }).toList();
+          }
 
-          return _buildContent(orders);
+          final company = companySnapshot.data;
+
+          if (company == null) {
+            return _message(
+              'Yritystä ei löytynyt.\n\n'
+              'Kirjautuneella käyttäjällä ei ole aktiivista '
+              'yritysjäsenyyttä.',
+            );
+          }
+
+          _initializeCompanyStream(company);
+
+          return StreamBuilder<
+              QuerySnapshot<Map<String, dynamic>>>(
+            stream: _ordersStream,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return _message(
+                  'Työtehtävien lataaminen epäonnistui.\n'
+                  '${snapshot.error}',
+                );
+              }
+
+              if (snapshot.connectionState ==
+                  ConnectionState.waiting) {
+                return const Center(
+                  child: CircularProgressIndicator(),
+                );
+              }
+
+              final orders = snapshot.data!.docs.map((document) {
+                return WorkOrder.fromMap(
+                  document.id,
+                  document.data(),
+                );
+              }).toList();
+
+              return _buildContent(
+                orders,
+                company.companyName,
+              );
+            },
+          );
         },
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _addWorkOrder,
+        onPressed: _companyId == null ? null : _addWorkOrder,
         backgroundColor: primary,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
@@ -168,7 +215,23 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     );
   }
 
-  Widget _buildContent(List<WorkOrder> orders) {
+  Widget _message(String message) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          message,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: dark),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildContent(
+    List<WorkOrder> orders,
+    String companyName,
+  ) {
     final openCount = orders
         .where((order) => order.status == WorkOrderStatus.open)
         .length;
@@ -197,6 +260,14 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                       color: dark,
                       fontSize: 25,
                       fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    companyName,
+                    style: TextStyle(
+                      color: primary,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 5),
