@@ -1,3 +1,4 @@
+
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -7,6 +8,7 @@ import 'firebase_options.dart';
 import 'models/work_order.dart';
 import 'pages/login_page.dart';
 import 'pages/work_orders_page.dart';
+import 'pages/locations_page.dart';
 import 'services/auth_service.dart';
 import 'services/company_service.dart';
 
@@ -391,7 +393,6 @@ class _MainPageState extends State<MainPage> {
           style: TextStyle(color: muted),
         ),
         const SizedBox(height: 24),
-
         Row(
           children: [
             Expanded(
@@ -422,9 +423,7 @@ class _MainPageState extends State<MainPage> {
             ),
           ],
         ),
-
         const SizedBox(height: 27),
-
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -445,14 +444,11 @@ class _MainPageState extends State<MainPage> {
           ],
         ),
         const SizedBox(height: 8),
-
         if (recentOrders.isEmpty)
           _emptyDashboardOrders()
         else
           ...recentOrders.map(_recentOrderCard),
-
         const SizedBox(height: 25),
-
         Text(
           t('Pikatoiminnot', 'Quick actions'),
           style: TextStyle(
@@ -462,7 +458,6 @@ class _MainPageState extends State<MainPage> {
           ),
         ),
         const SizedBox(height: 12),
-
         Row(
           children: [
             Expanded(
@@ -507,7 +502,6 @@ class _MainPageState extends State<MainPage> {
             ),
           ],
         ),
-
         const SizedBox(height: 30),
         Center(
           child: Text(
@@ -799,19 +793,7 @@ class _MainPageState extends State<MainPage> {
   }
 
   Widget locations() {
-    return simplePage(
-      t('Kohteet', 'Locations'),
-      t(
-        'Yrityksen huoltokohteet.',
-        'Company maintenance locations.',
-      ),
-      Icons.location_on,
-      t('Ei vielä kohteita', 'No locations yet'),
-      t(
-        'Kohteiden tiedot lisätään tähän myöhemmin.',
-        'Location information will appear here later.',
-      ),
-    );
+    return const LocationsPage();
   }
 
   Widget equipment() {
