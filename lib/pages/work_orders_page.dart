@@ -58,16 +58,29 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   }
 
   Future<void> _addWorkOrder() async {
-    if (_companyId == null) return;
-
-    final result = await showDialog<WorkOrder>(
-      context: context,
-      builder: (context) => const _WorkOrderDialog(),
-    );
-
-    if (result == null || !mounted) return;
-
     try {
+      final company = await _companyFuture;
+
+      if (!mounted) return;
+
+      if (company == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Yritystä ei löytynyt.'),
+          ),
+        );
+        return;
+      }
+
+      _companyId = company.companyId;
+
+      final result = await showDialog<WorkOrder>(
+        context: context,
+        builder: (context) => const _WorkOrderDialog(),
+      );
+
+      if (result == null || !mounted) return;
+
       await _ordersCollection.doc(result.id).set(result.toMap());
 
       if (mounted) {
@@ -81,7 +94,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Tallennus epäonnistui: $error'),
+            content: Text('Työtehtävän käsittely epäonnistui: $error'),
           ),
         );
       }
@@ -172,8 +185,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
 
           _initializeCompanyStream(company);
 
-          return StreamBuilder<
-              QuerySnapshot<Map<String, dynamic>>>(
+          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: _ordersStream,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
@@ -206,7 +218,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         },
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _companyId == null ? null : _addWorkOrder,
+        onPressed: _addWorkOrder,
         backgroundColor: primary,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
