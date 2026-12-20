@@ -1,4 +1,3 @@
-
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -393,8 +392,6 @@ class _MainPageState extends State<MainPage> {
         ),
         const SizedBox(height: 24),
 
-        // Firestoresta lasketut tilastot.
-
         Row(
           children: [
             Expanded(
@@ -715,9 +712,9 @@ class _MainPageState extends State<MainPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
+            const Icon(
               Icons.error_outline,
-              color: const Color(0xFFE36A55),
+              color: Color(0xFFE36A55),
               size: 42,
             ),
             const SizedBox(height: 14),
