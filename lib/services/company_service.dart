@@ -32,36 +32,37 @@ class CompanyService {
 
   static final FirebaseAuth _auth = FirebaseAuth.instance;
 
-  // Väliaikainen testiyritys.
-  // Vaihdetaan myöhemmin käyttäjän todelliseen yritysvalintaan.
   static const String demoCompanyId = 'huoltovahti-demo';
 
   /// Hakee kirjautuneen käyttäjän yritysjäsenyyden.
-  ///
-  /// Palauttaa null, jos käyttäjä ei ole kirjautunut
-  /// tai jäsenyyttä/yritystä ei löydy.
-  ///
-  /// Tämä metodi lukee tietoja vain Firestoresta.
-  /// Se ei luo tai muuta yrityksiä eikä jäsenyyksiä.
+  /// Virhetilanteessa palauttaa tarkan selvityksen.
   static Future<CompanyAccess?> loadCurrentCompany() async {
     final User? user = _auth.currentUser;
 
     if (user == null) {
-      return null;
+      throw StateError(
+        'DIAGNOSTIIKKA: Firebase Auth ei löydä kirjautunutta käyttäjää.',
+      );
     }
+
+    final String userId = user.uid;
 
     final DocumentReference<Map<String, dynamic>> memberRef =
         _firestore
             .collection('companies')
             .doc(demoCompanyId)
             .collection('members')
-            .doc(user.uid);
+            .doc(userId);
 
     final DocumentSnapshot<Map<String, dynamic>> memberSnapshot =
         await memberRef.get();
 
     if (!memberSnapshot.exists) {
-      return null;
+      throw StateError(
+        'DIAGNOSTIIKKA: Jäsenyysdokumenttia ei löydy.\n'
+        'Yritys: $demoCompanyId\n'
+        'Kirjautuneen käyttäjän UID: $userId',
+      );
     }
 
     final Map<String, dynamic> memberData =
@@ -70,7 +71,10 @@ class CompanyService {
     final String role = memberData['role'] as String? ?? '';
 
     if (role.isEmpty) {
-      return null;
+      throw StateError(
+        'DIAGNOSTIIKKA: Jäsenyys löytyy, mutta role-kenttä on tyhjä.\n'
+        'UID: $userId',
+      );
     }
 
     final DocumentReference<Map<String, dynamic>> companyRef =
@@ -82,7 +86,10 @@ class CompanyService {
         await companyRef.get();
 
     if (!companySnapshot.exists) {
-      return null;
+      throw StateError(
+        'DIAGNOSTIIKKA: Yritysdokumenttia ei löydy.\n'
+        'Yritys: $demoCompanyId',
+      );
     }
 
     final Map<String, dynamic> companyData =
@@ -92,13 +99,17 @@ class CompanyService {
         companyData['name'] as String? ?? '';
 
     if (companyName.isEmpty) {
-      return null;
+      throw StateError(
+        'DIAGNOSTIIKKA: Yritysdokumentista puuttuu name-kenttä '
+        'tai se on tyhjä.\n'
+        'Yritys: $demoCompanyId',
+      );
     }
 
     return CompanyAccess(
       companyId: demoCompanyId,
       companyName: companyName,
-      userId: user.uid,
+      userId: userId,
       email: memberData['email'] as String? ??
           user.email ??
           '',
