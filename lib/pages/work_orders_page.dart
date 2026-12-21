@@ -469,6 +469,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
           ),
           const SizedBox(height: 8),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(
                 Icons.location_on_outlined,
@@ -477,9 +478,28 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
               ),
               const SizedBox(width: 5),
               Expanded(
-                child: Text(
-                  order.location,
-                  style: TextStyle(color: muted, fontSize: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      order.location,
+                      style: TextStyle(color: muted, fontSize: 12),
+                    ),
+                    if (order.locationAddress.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        order.locationAddress,
+                        style: TextStyle(color: muted, fontSize: 12),
+                      ),
+                    ],
+                    if (order.locationDescription.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        order.locationDescription,
+                        style: TextStyle(color: muted, fontSize: 12),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ],
@@ -553,7 +573,11 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
 
-  String? _selectedLocation;
+  String? _selectedLocationId;
+  String? _selectedLocationName;
+  String _selectedAddress = '';
+  String _selectedLocationDescription = '';
+
   bool _titleManuallyEdited = false;
 
   DateTime _dueDate = DateTime.now().add(
@@ -589,26 +613,58 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
     }
   }
 
-  void _selectLocation(String? value) {
-    if (value == null) return;
+  Future<void> _selectLocation(String? documentId) async {
+    if (documentId == null) return;
 
-    setState(() {
-      _selectedLocation = value;
+    try {
+      final document = await _locationsCollection.doc(documentId).get();
 
-      if (!_titleManuallyEdited) {
-        _titleController.text = value;
+      if (!mounted) return;
+
+      if (!document.exists) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Valittua kohdetta ei enää löydy.'),
+          ),
+        );
+        return;
       }
-    });
+
+      final data = document.data() ?? {};
+      final name = data['name'] as String? ?? '';
+
+      if (name.isEmpty) return;
+
+      setState(() {
+        _selectedLocationId = document.id;
+        _selectedLocationName = name;
+        _selectedAddress = data['address'] as String? ?? '';
+        _selectedLocationDescription =
+            data['description'] as String? ?? '';
+
+        if (!_titleManuallyEdited) {
+          _titleController.text = name;
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Kohteen tietojen haku epäonnistui: $error'),
+        ),
+      );
+    }
   }
 
   void _save() {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
+    if (!_formKey.currentState!.validate()) return;
 
-    final location = _selectedLocation;
+    final locationName = _selectedLocationName;
 
-    if (location == null || location.isEmpty) {
+    if (_selectedLocationId == null ||
+        locationName == null ||
+        locationName.isEmpty) {
       return;
     }
 
@@ -617,7 +673,9 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
     final order = WorkOrder(
       id: now.microsecondsSinceEpoch.toString(),
       title: _titleController.text.trim(),
-      location: location,
+      location: locationName,
+      locationAddress: _selectedAddress,
+      locationDescription: _selectedLocationDescription,
       description: _descriptionController.text.trim(),
       dueDate: _dueDate,
       createdAt: now,
@@ -670,18 +728,10 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
           );
         }
 
-        final names = locations
-            .map((document) {
-              final data = document.data();
-              return data['name'] as String? ?? '';
-            })
-            .where((name) => name.isNotEmpty)
-            .toSet()
-            .toList()
-          ..sort();
-
-        final selected = names.contains(_selectedLocation)
-            ? _selectedLocation
+        final selected = locations.any(
+          (document) => document.id == _selectedLocationId,
+        )
+            ? _selectedLocationId
             : null;
 
         return DropdownButtonFormField<String>(
@@ -693,9 +743,12 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
             prefixIcon: Icon(Icons.location_on_outlined),
           ),
           hint: const Text('Valitse tallennettu kohde'),
-          items: names.map((name) {
+          items: locations.map((document) {
+            final data = document.data();
+            final name = data['name'] as String? ?? '';
+
             return DropdownMenuItem<String>(
-              value: name,
+              value: document.id,
               child: Text(
                 name,
                 overflow: TextOverflow.ellipsis,
@@ -714,6 +767,58 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
     );
   }
 
+  Widget _selectedLocationDetails() {
+    if (_selectedLocationId == null) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0F3FC),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Valitun kohteen tiedot',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          if (_selectedAddress.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.location_on_outlined, size: 17),
+                const SizedBox(width: 6),
+                Expanded(child: Text(_selectedAddress)),
+              ],
+            ),
+          ],
+          if (_selectedLocationDescription.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.info_outline, size: 17),
+                const SizedBox(width: 6),
+                Expanded(child: Text(_selectedLocationDescription)),
+              ],
+            ),
+          ],
+          if (_selectedAddress.isEmpty &&
+              _selectedLocationDescription.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('Kohteelle ei ole lisätty osoitetta tai lisätietoja.'),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
@@ -725,6 +830,8 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               _locationSelector(),
+              const SizedBox(height: 12),
+              _selectedLocationDetails(),
               const SizedBox(height: 14),
               TextFormField(
                 controller: _titleController,
