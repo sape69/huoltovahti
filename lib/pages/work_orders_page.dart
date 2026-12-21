@@ -102,6 +102,40 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     }
   }
 
+  Future<void> _editWorkOrder(WorkOrder order) async {
+    try {
+      final result = await showDialog<WorkOrder>(
+        context: context,
+        builder: (context) => _WorkOrderDialog(
+          companyId: _companyId!,
+          existingOrder: order,
+        ),
+      );
+
+      if (result == null || !mounted) return;
+
+      await _ordersCollection.doc(order.id).update(result.toMap());
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Työtehtävän muutokset tallennettu.'),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Työtehtävän muokkaaminen epäonnistui: $error',
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _changeStatus(
     WorkOrder order,
     WorkOrderStatus status,
@@ -444,6 +478,15 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                   ),
                 ),
               ),
+              IconButton(
+                tooltip: 'Muokkaa työtehtävää',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _editWorkOrder(order),
+                icon: Icon(
+                  Icons.edit_outlined,
+                  color: primary,
+                ),
+              ),
               PopupMenuButton<WorkOrderStatus>(
                 tooltip: 'Vaihda tilaa',
                 onSelected: (status) {
@@ -560,9 +603,11 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
 class _WorkOrderDialog extends StatefulWidget {
   const _WorkOrderDialog({
     required this.companyId,
+    this.existingOrder,
   });
 
   final String companyId;
+  final WorkOrder? existingOrder;
 
   @override
   State<_WorkOrderDialog> createState() => _WorkOrderDialogState();
@@ -580,9 +625,9 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
 
   bool _titleManuallyEdited = false;
 
-  DateTime _dueDate = DateTime.now().add(
-    const Duration(days: 7),
-  );
+  late DateTime _dueDate;
+
+  bool get _isEditing => widget.existingOrder != null;
 
   CollectionReference<Map<String, dynamic>> get _locationsCollection {
     return FirebaseFirestore.instance
@@ -592,10 +637,57 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
   }
 
   @override
+  void initState() {
+    super.initState();
+
+    final order = widget.existingOrder;
+
+    if (order != null) {
+      _titleController.text = order.title;
+      _descriptionController.text = order.description;
+      _selectedLocationName = order.location;
+      _selectedAddress = order.locationAddress;
+      _selectedLocationDescription = order.locationDescription;
+      _dueDate = order.dueDate;
+
+      // Säilytetään muokattaessa käyttäjän alkuperäinen työn nimi.
+      _titleManuallyEdited = true;
+    } else {
+      _dueDate = DateTime.now().add(const Duration(days: 7));
+    }
+  }
+
+  @override
   void dispose() {
     _titleController.dispose();
     _descriptionController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadExistingLocation(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> locations,
+  ) async {
+    if (!_isEditing || _selectedLocationId != null) return;
+
+    final order = widget.existingOrder!;
+
+    for (final document in locations) {
+      final data = document.data();
+
+      if ((data['name'] as String? ?? '') == order.location) {
+        if (!mounted) return;
+
+        setState(() {
+          _selectedLocationId = document.id;
+          _selectedLocationName = data['name'] as String? ?? '';
+          _selectedAddress = data['address'] as String? ?? '';
+          _selectedLocationDescription =
+              data['description'] as String? ?? '';
+        });
+
+        return;
+      }
+    }
   }
 
   Future<void> _selectDate() async {
@@ -668,17 +760,19 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
       return;
     }
 
+    final existing = widget.existingOrder;
     final now = DateTime.now();
 
     final order = WorkOrder(
-      id: now.microsecondsSinceEpoch.toString(),
+      id: existing?.id ?? now.microsecondsSinceEpoch.toString(),
       title: _titleController.text.trim(),
       location: locationName,
       locationAddress: _selectedAddress,
       locationDescription: _selectedLocationDescription,
       description: _descriptionController.text.trim(),
       dueDate: _dueDate,
-      createdAt: now,
+      createdAt: existing?.createdAt ?? now,
+      status: existing?.status ?? WorkOrderStatus.open,
     );
 
     Navigator.of(context).pop(order);
@@ -726,6 +820,15 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
               'Lisää ensin kohde Kohteet-valikosta.',
             ),
           );
+        }
+
+        // Etsitään vanhan työn kohde, jos se on tallennettu nimellä.
+        if (_isEditing && _selectedLocationId == null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              _loadExistingLocation(locations);
+            }
+          });
         }
 
         final selected = locations.any(
@@ -812,7 +915,9 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
               _selectedLocationDescription.isEmpty)
             const Padding(
               padding: EdgeInsets.only(top: 8),
-              child: Text('Kohteelle ei ole lisätty osoitetta tai lisätietoja.'),
+              child: Text(
+                'Kohteelle ei ole lisätty osoitetta tai lisätietoja.',
+              ),
             ),
         ],
       ),
@@ -822,7 +927,9 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Uusi työtehtävä'),
+      title: Text(
+        _isEditing ? 'Muokkaa työtehtävää' : 'Uusi työtehtävä',
+      ),
       content: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -880,7 +987,9 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
         ),
         FilledButton(
           onPressed: _save,
-          child: const Text('Tallenna työ'),
+          child: Text(
+            _isEditing ? 'Tallenna muutokset' : 'Tallenna työ',
+          ),
         ),
       ],
     );
