@@ -13,12 +13,16 @@ class WorkOrder {
     required this.description,
     required this.dueDate,
     required this.createdAt,
+    this.locationAddress = '',
+    this.locationDescription = '',
     this.status = WorkOrderStatus.open,
   });
 
   final String id;
   final String title;
   final String location;
+  final String locationAddress;
+  final String locationDescription;
   final String description;
   final DateTime dueDate;
   final DateTime createdAt;
@@ -33,6 +37,8 @@ class WorkOrder {
     return {
       'title': title,
       'location': location,
+      'locationAddress': locationAddress,
+      'locationDescription': locationDescription,
       'description': description,
       'dueDate': dueDate.toIso8601String(),
       'createdAt': createdAt.toIso8601String(),
@@ -48,6 +54,10 @@ class WorkOrder {
       id: id,
       title: map['title'] as String? ?? '',
       location: map['location'] as String? ?? '',
+      locationAddress:
+          map['locationAddress'] as String? ?? '',
+      locationDescription:
+          map['locationDescription'] as String? ?? '',
       description: map['description'] as String? ?? '',
       dueDate: DateTime.tryParse(
             map['dueDate'] as String? ?? '',
@@ -67,6 +77,8 @@ class WorkOrder {
   WorkOrder copyWith({
     String? title,
     String? location,
+    String? locationAddress,
+    String? locationDescription,
     String? description,
     DateTime? dueDate,
     WorkOrderStatus? status,
@@ -75,6 +87,10 @@ class WorkOrder {
       id: id,
       title: title ?? this.title,
       location: location ?? this.location,
+      locationAddress:
+          locationAddress ?? this.locationAddress,
+      locationDescription:
+          locationDescription ?? this.locationDescription,
       description: description ?? this.description,
       dueDate: dueDate ?? this.dueDate,
       createdAt: createdAt,
