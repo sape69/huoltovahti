@@ -47,17 +47,13 @@ class _LocationsPageState extends State<LocationsPage> {
           return AlertDialog(
             title: const Text('Uusi kohde'),
             content: SingleChildScrollView(
-              padding: const EdgeInsets.only(
-                top: 10,
-                bottom: 8,
-              ),
+              padding: const EdgeInsets.only(top: 10, bottom: 8),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   TextField(
                     controller: nameController,
                     textCapitalization: TextCapitalization.sentences,
-                    scrollPadding: const EdgeInsets.all(24),
                     decoration: const InputDecoration(
                       labelText: 'Kohteen nimi *',
                       border: OutlineInputBorder(),
@@ -70,7 +66,6 @@ class _LocationsPageState extends State<LocationsPage> {
                   const SizedBox(height: 16),
                   TextField(
                     controller: addressController,
-                    scrollPadding: const EdgeInsets.all(24),
                     decoration: const InputDecoration(
                       labelText: 'Osoite',
                       border: OutlineInputBorder(),
@@ -84,15 +79,10 @@ class _LocationsPageState extends State<LocationsPage> {
                   TextField(
                     controller: descriptionController,
                     maxLines: 3,
-                    scrollPadding: const EdgeInsets.all(24),
                     decoration: const InputDecoration(
                       labelText: 'Lisätiedot',
                       alignLabelWithHint: true,
                       border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 18,
-                      ),
                     ),
                   ),
                 ],
@@ -100,17 +90,12 @@ class _LocationsPageState extends State<LocationsPage> {
             ),
             actions: [
               TextButton(
-                onPressed: () {
-                  Navigator.pop(dialogContext, false);
-                },
+                onPressed: () => Navigator.pop(dialogContext, false),
                 child: const Text('Peruuta'),
               ),
               FilledButton(
                 onPressed: () {
-                  if (nameController.text.trim().isEmpty) {
-                    return;
-                  }
-
+                  if (nameController.text.trim().isEmpty) return;
                   Navigator.pop(dialogContext, true);
                 },
                 child: const Text('Tallenna'),
@@ -123,7 +108,6 @@ class _LocationsPageState extends State<LocationsPage> {
       if (result != true || !mounted) return;
 
       final name = nameController.text.trim();
-
       if (name.isEmpty) return;
 
       setState(() => _saving = true);
@@ -147,9 +131,119 @@ class _LocationsPageState extends State<LocationsPage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'Kohteen tallentaminen epäonnistui: $error',
-          ),
+          content: Text('Kohteen tallentaminen epäonnistui: $error'),
+        ),
+      );
+    } finally {
+      nameController.dispose();
+      addressController.dispose();
+      descriptionController.dispose();
+
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
+  }
+
+  Future<void> _editLocation(
+    String companyId,
+    QueryDocumentSnapshot<Map<String, dynamic>> document,
+  ) async {
+    final data = document.data();
+
+    final nameController = TextEditingController(
+      text: data['name'] as String? ?? '',
+    );
+    final addressController = TextEditingController(
+      text: data['address'] as String? ?? '',
+    );
+    final descriptionController = TextEditingController(
+      text: data['description'] as String? ?? '',
+    );
+
+    try {
+      final result = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) {
+          return AlertDialog(
+            title: const Text('Muokkaa kohdetta'),
+            content: SingleChildScrollView(
+              padding: const EdgeInsets.only(top: 10, bottom: 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nameController,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      labelText: 'Kohteen nimi *',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: addressController,
+                    decoration: const InputDecoration(
+                      labelText: 'Osoite',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: descriptionController,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Lisätiedot',
+                      alignLabelWithHint: true,
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Peruuta'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  if (nameController.text.trim().isEmpty) return;
+                  Navigator.pop(dialogContext, true);
+                },
+                child: const Text('Tallenna muutokset'),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (result != true || !mounted) return;
+
+      final name = nameController.text.trim();
+      if (name.isEmpty) return;
+
+      setState(() => _saving = true);
+
+      await _locationsCollection(companyId).doc(document.id).update({
+        'name': name,
+        'address': addressController.text.trim(),
+        'description': descriptionController.text.trim(),
+      });
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Kohteen tiedot päivitetty.'),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Kohteen muokkaaminen epäonnistui: $error'),
         ),
       );
     } finally {
@@ -180,9 +274,7 @@ class _LocationsPageState extends State<LocationsPage> {
         }
 
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: CircularProgressIndicator(),
-          );
+          return const Center(child: CircularProgressIndicator());
         }
 
         final documents = snapshot.data!.docs.toList();
@@ -190,10 +282,7 @@ class _LocationsPageState extends State<LocationsPage> {
         documents.sort((a, b) {
           final aName = a.data()['name'] as String? ?? '';
           final bName = b.data()['name'] as String? ?? '';
-
-          return aName.toLowerCase().compareTo(
-                bName.toLowerCase(),
-              );
+          return aName.toLowerCase().compareTo(bName.toLowerCase());
         });
 
         return ListView(
@@ -218,9 +307,7 @@ class _LocationsPageState extends State<LocationsPage> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(15),
-                border: Border.all(
-                  color: const Color(0xFFECEEF4),
-                ),
+                border: Border.all(color: const Color(0xFFECEEF4)),
               ),
               child: Row(
                 children: [
@@ -244,10 +331,7 @@ class _LocationsPageState extends State<LocationsPage> {
                         ),
                         Text(
                           'Tallennettua kohdetta',
-                          style: TextStyle(
-                            color: muted,
-                            fontSize: 12,
-                          ),
+                          style: TextStyle(color: muted, fontSize: 12),
                         ),
                       ],
                     ),
@@ -292,10 +376,7 @@ class _LocationsPageState extends State<LocationsPage> {
                       'Lisää ensimmäinen huoltokohde '
                       'alla olevalla painikkeella.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: muted,
-                        fontSize: 12,
-                      ),
+                      style: TextStyle(color: muted, fontSize: 12),
                     ),
                   ],
                 ),
@@ -303,11 +384,9 @@ class _LocationsPageState extends State<LocationsPage> {
             else
               ...documents.map((document) {
                 final data = document.data();
-
                 final name = data['name'] as String? ?? '';
                 final address = data['address'] as String? ?? '';
-                final description =
-                    data['description'] as String? ?? '';
+                final description = data['description'] as String? ?? '';
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 10),
@@ -315,11 +394,10 @@ class _LocationsPageState extends State<LocationsPage> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(15),
-                    border: Border.all(
-                      color: const Color(0xFFECEEF4),
-                    ),
+                    border: Border.all(color: const Color(0xFFECEEF4)),
                   ),
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Container(
                         padding: const EdgeInsets.all(11),
@@ -335,8 +413,7 @@ class _LocationsPageState extends State<LocationsPage> {
                       const SizedBox(width: 13),
                       Expanded(
                         child: Column(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               name,
@@ -350,24 +427,39 @@ class _LocationsPageState extends State<LocationsPage> {
                               const SizedBox(height: 5),
                               Text(
                                 address,
-                                style: TextStyle(
-                                  color: muted,
-                                  fontSize: 12,
-                                ),
+                                style: TextStyle(color: muted, fontSize: 12),
                               ),
                             ],
                             if (description.isNotEmpty) ...[
                               const SizedBox(height: 5),
                               Text(
                                 description,
-                                style: TextStyle(
-                                  color: muted,
-                                  fontSize: 12,
-                                ),
+                                style: TextStyle(color: muted, fontSize: 12),
                               ),
                             ],
                           ],
                         ),
+                      ),
+                      PopupMenuButton<String>(
+                        tooltip: 'Kohteen toiminnot',
+                        enabled: !_saving,
+                        onSelected: (value) {
+                          if (value == 'edit') {
+                            _editLocation(companyId, document);
+                          }
+                        },
+                        itemBuilder: (context) => const [
+                          PopupMenuItem<String>(
+                            value: 'edit',
+                            child: Row(
+                              children: [
+                                Icon(Icons.edit_outlined),
+                                SizedBox(width: 10),
+                                Text('Muokkaa'),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -384,11 +476,8 @@ class _LocationsPageState extends State<LocationsPage> {
     return FutureBuilder<CompanyAccess?>(
       future: _companyFuture,
       builder: (context, companySnapshot) {
-        if (companySnapshot.connectionState ==
-            ConnectionState.waiting) {
-          return const Center(
-            child: CircularProgressIndicator(),
-          );
+        if (companySnapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
         }
 
         if (companySnapshot.hasError) {
@@ -422,12 +511,7 @@ class _LocationsPageState extends State<LocationsPage> {
               child: Container(
                 width: double.infinity,
                 color: const Color(0xFFF5F6FA),
-                padding: const EdgeInsets.fromLTRB(
-                  18,
-                  10,
-                  18,
-                  12,
-                ),
+                padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
                 child: SizedBox(
                   width: double.infinity,
                   height: 52,
