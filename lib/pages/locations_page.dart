@@ -18,6 +18,8 @@ class _LocationsPageState extends State<LocationsPage> {
   final Color dark = const Color(0xFF17233C);
   final Color muted = const Color(0xFF778198);
 
+  bool _saving = false;
+
   @override
   void initState() {
     super.initState();
@@ -50,6 +52,7 @@ class _LocationsPageState extends State<LocationsPage> {
                 children: [
                   TextField(
                     controller: nameController,
+                    autofocus: true,
                     decoration: const InputDecoration(
                       labelText: 'Kohteen nimi *',
                       border: OutlineInputBorder(),
@@ -77,7 +80,9 @@ class _LocationsPageState extends State<LocationsPage> {
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
+                onPressed: () {
+                  Navigator.pop(dialogContext, false);
+                },
                 child: const Text('Peruuta'),
               ),
               FilledButton(
@@ -85,6 +90,7 @@ class _LocationsPageState extends State<LocationsPage> {
                   if (nameController.text.trim().isEmpty) {
                     return;
                   }
+
                   Navigator.pop(dialogContext, true);
                 },
                 child: const Text('Tallenna'),
@@ -100,6 +106,8 @@ class _LocationsPageState extends State<LocationsPage> {
 
       if (name.isEmpty) return;
 
+      setState(() => _saving = true);
+
       await _locationsCollection(companyId).add({
         'name': name,
         'address': addressController.text.trim(),
@@ -111,7 +119,7 @@ class _LocationsPageState extends State<LocationsPage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Kohde tallennettu.'),
+          content: Text('Kohde tallennettu onnistuneesti.'),
         ),
       );
     } catch (error) {
@@ -119,14 +127,238 @@ class _LocationsPageState extends State<LocationsPage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Kohteen tallentaminen epäonnistui: $error'),
+          content: Text(
+            'Kohteen tallentaminen epäonnistui: $error',
+          ),
         ),
       );
     } finally {
       nameController.dispose();
       addressController.dispose();
       descriptionController.dispose();
+
+      if (mounted) {
+        setState(() => _saving = false);
+      }
     }
+  }
+
+  Widget _locationList(String companyId) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: _locationsCollection(companyId).snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Kohteiden lataaminen epäonnistui:\n${snapshot.error}',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
+
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(),
+          );
+        }
+
+        final documents = snapshot.data!.docs.toList();
+
+        documents.sort((a, b) {
+          final aName = a.data()['name'] as String? ?? '';
+          final bName = b.data()['name'] as String? ?? '';
+
+          return aName.toLowerCase().compareTo(
+                bName.toLowerCase(),
+              );
+        });
+
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(18, 22, 18, 20),
+          children: [
+            Text(
+              'Kohteet',
+              style: TextStyle(
+                color: dark,
+                fontSize: 25,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Yrityksen huoltokohteet',
+              style: TextStyle(color: muted),
+            ),
+            const SizedBox(height: 20),
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(
+                  color: const Color(0xFFECEEF4),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.location_on_outlined,
+                    color: primary,
+                    size: 30,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          documents.length.toString(),
+                          style: TextStyle(
+                            color: dark,
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(
+                          'Tallennettua kohdetta',
+                          style: TextStyle(
+                            color: muted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 22),
+            Text(
+              'Kaikki kohteet',
+              style: TextStyle(
+                color: dark,
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (documents.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(25),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.location_off_outlined,
+                      color: primary,
+                      size: 42,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Ei vielä kohteita',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Lisää ensimmäinen huoltokohde '
+                      'alla olevalla painikkeella.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: muted,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              ...documents.map((document) {
+                final data = document.data();
+
+                final name =
+                    data['name'] as String? ?? '';
+                final address =
+                    data['address'] as String? ?? '';
+                final description =
+                    data['description'] as String? ?? '';
+
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(15),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(
+                      color: const Color(0xFFECEEF4),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(11),
+                        decoration: BoxDecoration(
+                          color: primary.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          Icons.location_on_outlined,
+                          color: primary,
+                        ),
+                      ),
+                      const SizedBox(width: 13),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment:
+                              CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              style: TextStyle(
+                                color: dark,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
+                            ),
+                            if (address.isNotEmpty) ...[
+                              const SizedBox(height: 5),
+                              Text(
+                                address,
+                                style: TextStyle(
+                                  color: muted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                            if (description.isNotEmpty) ...[
+                              const SizedBox(height: 5),
+                              Text(
+                                description,
+                                style: TextStyle(
+                                  color: muted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+          ],
+        );
+      },
+    );
   }
 
   @override
@@ -134,7 +366,8 @@ class _LocationsPageState extends State<LocationsPage> {
     return FutureBuilder<CompanyAccess?>(
       future: _companyFuture,
       builder: (context, companySnapshot) {
-        if (companySnapshot.connectionState == ConnectionState.waiting) {
+        if (companySnapshot.connectionState ==
+            ConnectionState.waiting) {
           return const Center(
             child: CircularProgressIndicator(),
           );
@@ -145,7 +378,8 @@ class _LocationsPageState extends State<LocationsPage> {
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Text(
-                'Yrityksen lataaminen epäonnistui:\n${companySnapshot.error}',
+                'Yrityksen lataaminen epäonnistui:\n'
+                '${companySnapshot.error}',
                 textAlign: TextAlign.center,
               ),
             ),
@@ -160,231 +394,58 @@ class _LocationsPageState extends State<LocationsPage> {
           );
         }
 
-        return Scaffold(
-          backgroundColor: const Color(0xFFF5F6FA),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => _addLocation(company.companyId),
-            backgroundColor: primary,
-            foregroundColor: Colors.white,
-            icon: const Icon(Icons.add),
-            label: const Text('Uusi kohde'),
-          ),
-          body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: _locationsCollection(company.companyId)
-                .snapshots(),
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      'Kohteiden lataaminen epäonnistui:\n${snapshot.error}',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                );
-              }
-
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(
-                  child: CircularProgressIndicator(),
-                );
-              }
-
-              final documents = snapshot.data!.docs.toList();
-
-              documents.sort((a, b) {
-                final aName =
-                    a.data()['name'] as String? ?? '';
-                final bName =
-                    b.data()['name'] as String? ?? '';
-                return aName.toLowerCase().compareTo(
-                      bName.toLowerCase(),
-                    );
-              });
-
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(18, 22, 18, 90),
-                children: [
-                  Text(
-                    'Kohteet',
-                    style: TextStyle(
-                      color: dark,
-                      fontSize: 25,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Yrityksen huoltokohteet',
-                    style: TextStyle(color: muted),
-                  ),
-                  const SizedBox(height: 20),
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(15),
-                      border: Border.all(
-                        color: const Color(0xFFECEEF4),
+        return Column(
+          children: [
+            Expanded(
+              child: _locationList(company.companyId),
+            ),
+            SafeArea(
+              top: false,
+              child: Container(
+                width: double.infinity,
+                color: const Color(0xFFF5F6FA),
+                padding: const EdgeInsets.fromLTRB(
+                  18,
+                  10,
+                  18,
+                  12,
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: FilledButton.icon(
+                    onPressed: _saving
+                        ? null
+                        : () => _addLocation(company.companyId),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: primary,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.location_on_outlined,
-                          color: primary,
-                          size: 30,
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                documents.length.toString(),
-                                style: TextStyle(
-                                  color: dark,
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                'Tallennettua kohdetta',
-                                style: TextStyle(
-                                  color: muted,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                    icon: _saving
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.add),
+                    label: Text(
+                      _saving ? 'Tallennetaan...' : 'Uusi kohde',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 22),
-                  Text(
-                    'Kaikki kohteet',
-                    style: TextStyle(
-                      color: dark,
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  if (documents.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(25),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.location_off_outlined,
-                            color: primary,
-                            size: 42,
-                          ),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'Ei vielä kohteita',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Lisää ensimmäinen huoltokohde painamalla Uusi kohde.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: muted,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    ...documents.map((document) {
-                      final data = document.data();
-                      final name =
-                          data['name'] as String? ?? '';
-                      final address =
-                          data['address'] as String? ?? '';
-                      final description =
-                          data['description'] as String? ?? '';
-
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.all(15),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(15),
-                          border: Border.all(
-                            color: const Color(0xFFECEEF4),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(11),
-                              decoration: BoxDecoration(
-                                color: primary.withValues(alpha: 0.10),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Icon(
-                                Icons.location_on_outlined,
-                                color: primary,
-                              ),
-                            ),
-                            const SizedBox(width: 13),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    name,
-                                    style: TextStyle(
-                                      color: dark,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                  if (address.isNotEmpty) ...[
-                                    const SizedBox(height: 5),
-                                    Text(
-                                      address,
-                                      style: TextStyle(
-                                        color: muted,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ],
-                                  if (description.isNotEmpty) ...[
-                                    const SizedBox(height: 5),
-                                    Text(
-                                      description,
-                                      style: TextStyle(
-                                        color: muted,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
-                ],
-              );
-            },
-          ),
+                ),
+              ),
+            ),
+          ],
         );
       },
     );
