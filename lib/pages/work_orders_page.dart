@@ -16,7 +16,6 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   late final Future<CompanyAccess?> _companyFuture;
 
   String? _companyId;
-
   Stream<QuerySnapshot<Map<String, dynamic>>>? _ordersStream;
 
   final Color primary = const Color(0xFF3157D5);
@@ -65,9 +64,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
 
       if (company == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Yritystä ei löytynyt.'),
-          ),
+          const SnackBar(content: Text('Yritystä ei löytynyt.')),
         );
         return;
       }
@@ -76,7 +73,9 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
 
       final result = await showDialog<WorkOrder>(
         context: context,
-        builder: (context) => const _WorkOrderDialog(),
+        builder: (context) => _WorkOrderDialog(
+          companyId: company.companyId,
+        ),
       );
 
       if (result == null || !mounted) return;
@@ -94,7 +93,9 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Työtehtävän käsittely epäonnistui: $error'),
+            content: Text(
+              'Työtehtävän tallentaminen epäonnistui: $error',
+            ),
           ),
         );
       }
@@ -113,9 +114,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              'Tilan muuttaminen epäonnistui: $error',
-            ),
+            content: Text('Tilan muuttaminen epäonnistui: $error'),
           ),
         );
       }
@@ -136,7 +135,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   Color _statusColor(WorkOrderStatus status) {
     switch (status) {
       case WorkOrderStatus.open:
-        return const Color(0xFF3157D5);
+        return primary;
       case WorkOrderStatus.inProgress:
         return const Color(0xFFE39A32);
       case WorkOrderStatus.completed:
@@ -147,9 +146,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   String _dateText(DateTime date) {
     final day = date.day.toString().padLeft(2, '0');
     final month = date.month.toString().padLeft(2, '0');
-    final year = date.year.toString();
-
-    return '$day.$month.$year';
+    return '$day.$month.${date.year}';
   }
 
   @override
@@ -176,11 +173,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
           final company = companySnapshot.data;
 
           if (company == null) {
-            return _message(
-              'Yritystä ei löytynyt.\n\n'
-              'Kirjautuneella käyttäjällä ei ole aktiivista '
-              'yritysjäsenyyttä.',
-            );
+            return _message('Yritystä ei löytynyt.');
           }
 
           _initializeCompanyStream(company);
@@ -260,7 +253,6 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
       padding: const EdgeInsets.all(18),
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Expanded(
               child: Column(
@@ -546,7 +538,11 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
 }
 
 class _WorkOrderDialog extends StatefulWidget {
-  const _WorkOrderDialog();
+  const _WorkOrderDialog({
+    required this.companyId,
+  });
+
+  final String companyId;
 
   @override
   State<_WorkOrderDialog> createState() => _WorkOrderDialogState();
@@ -555,17 +551,24 @@ class _WorkOrderDialog extends StatefulWidget {
 class _WorkOrderDialogState extends State<_WorkOrderDialog> {
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
-  final _locationController = TextEditingController();
   final _descriptionController = TextEditingController();
+
+  String? _selectedLocation;
 
   DateTime _dueDate = DateTime.now().add(
     const Duration(days: 7),
   );
 
+  CollectionReference<Map<String, dynamic>> get _locationsCollection {
+    return FirebaseFirestore.instance
+        .collection('companies')
+        .doc(widget.companyId)
+        .collection('locations');
+  }
+
   @override
   void dispose() {
     _titleController.dispose();
-    _locationController.dispose();
     _descriptionController.dispose();
     super.dispose();
   }
@@ -590,12 +593,18 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
       return;
     }
 
+    final location = _selectedLocation;
+
+    if (location == null || location.isEmpty) {
+      return;
+    }
+
     final now = DateTime.now();
 
     final order = WorkOrder(
       id: now.microsecondsSinceEpoch.toString(),
       title: _titleController.text.trim(),
-      location: _locationController.text.trim(),
+      location: location,
       description: _descriptionController.text.trim(),
       dueDate: _dueDate,
       createdAt: now,
@@ -609,6 +618,93 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
     final month = date.month.toString().padLeft(2, '0');
 
     return '$day.$month.${date.year}';
+  }
+
+  Widget _locationSelector() {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: _locationsCollection
+          .orderBy('name')
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.all(12),
+            child: Center(
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+
+        if (snapshot.hasError) {
+          return Text(
+            'Kohteiden lataaminen epäonnistui: ${snapshot.error}',
+            style: const TextStyle(color: Colors.red),
+          );
+        }
+
+        final locations = snapshot.data?.docs ?? [];
+
+        if (locations.isEmpty) {
+          return Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF4E5),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Text(
+              'Yritykselle ei ole vielä lisätty kohteita. '
+              'Lisää ensin kohde Kohteet-valikosta.',
+            ),
+          );
+        }
+
+        final names = locations
+            .map((document) {
+              final data = document.data();
+              return data['name'] as String? ?? '';
+            })
+            .where((name) => name.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
+
+        final selected = names.contains(_selectedLocation)
+            ? _selectedLocation
+            : null;
+
+        return DropdownButtonFormField<String>(
+          initialValue: selected,
+          isExpanded: true,
+          decoration: const InputDecoration(
+            labelText: 'Valitse kohde *',
+            border: OutlineInputBorder(),
+            prefixIcon: Icon(Icons.location_on_outlined),
+          ),
+          hint: const Text('Valitse tallennettu kohde'),
+          items: names.map((name) {
+            return DropdownMenuItem<String>(
+              value: name,
+              child: Text(
+                name,
+                overflow: TextOverflow.ellipsis,
+              ),
+            );
+          }).toList(),
+          onChanged: (value) {
+            setState(() {
+              _selectedLocation = value;
+            });
+          },
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return 'Valitse kohde listalta.';
+            }
+            return null;
+          },
+        );
+      },
+    );
   }
 
   @override
@@ -635,21 +731,8 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
                   return null;
                 },
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _locationController,
-                decoration: const InputDecoration(
-                  labelText: 'Kohde *',
-                  hintText: 'Esim. Kiinteistö A',
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Anna kohteen nimi.';
-                  }
-                  return null;
-                },
-              ),
+              const SizedBox(height: 14),
+              _locationSelector(),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _descriptionController,
