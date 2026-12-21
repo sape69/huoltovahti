@@ -554,6 +554,7 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
   final _descriptionController = TextEditingController();
 
   String? _selectedLocation;
+  bool _titleManuallyEdited = false;
 
   DateTime _dueDate = DateTime.now().add(
     const Duration(days: 7),
@@ -586,6 +587,18 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
         _dueDate = selected;
       });
     }
+  }
+
+  void _selectLocation(String? value) {
+    if (value == null) return;
+
+    setState(() {
+      _selectedLocation = value;
+
+      if (!_titleManuallyEdited) {
+        _titleController.text = value;
+      }
+    });
   }
 
   void _save() {
@@ -622,9 +635,7 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
 
   Widget _locationSelector() {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: _locationsCollection
-          .orderBy('name')
-          .snapshots(),
+      stream: _locationsCollection.orderBy('name').snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Padding(
@@ -691,11 +702,7 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
               ),
             );
           }).toList(),
-          onChanged: (value) {
-            setState(() {
-              _selectedLocation = value;
-            });
-          },
+          onChanged: _selectLocation,
           validator: (value) {
             if (value == null || value.isEmpty) {
               return 'Valitse kohde listalta.';
@@ -717,13 +724,18 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              _locationSelector(),
+              const SizedBox(height: 14),
               TextFormField(
                 controller: _titleController,
                 decoration: const InputDecoration(
                   labelText: 'Työn nimi *',
-                  hintText: 'Esim. Ilmanvaihdon tarkastus',
+                  hintText: 'Täyttyy automaattisesti kohteen nimellä',
                   border: OutlineInputBorder(),
                 ),
+                onChanged: (_) {
+                  _titleManuallyEdited = true;
+                },
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
                     return 'Anna työtehtävän nimi.';
@@ -732,8 +744,6 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
                 },
               ),
               const SizedBox(height: 14),
-              _locationSelector(),
-              const SizedBox(height: 12),
               TextFormField(
                 controller: _descriptionController,
                 maxLines: 3,
