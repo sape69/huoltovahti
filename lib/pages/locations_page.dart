@@ -47,32 +47,52 @@ class _LocationsPageState extends State<LocationsPage> {
           return AlertDialog(
             title: const Text('Uusi kohde'),
             content: SingleChildScrollView(
+              padding: const EdgeInsets.only(
+                top: 10,
+                bottom: 8,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   TextField(
                     controller: nameController,
-                    autofocus: true,
+                    textCapitalization: TextCapitalization.sentences,
+                    scrollPadding: const EdgeInsets.all(24),
                     decoration: const InputDecoration(
                       labelText: 'Kohteen nimi *',
                       border: OutlineInputBorder(),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 18,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   TextField(
                     controller: addressController,
+                    scrollPadding: const EdgeInsets.all(24),
                     decoration: const InputDecoration(
                       labelText: 'Osoite',
                       border: OutlineInputBorder(),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 18,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   TextField(
                     controller: descriptionController,
                     maxLines: 3,
+                    scrollPadding: const EdgeInsets.all(24),
                     decoration: const InputDecoration(
                       labelText: 'Lisätiedot',
+                      alignLabelWithHint: true,
                       border: OutlineInputBorder(),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 18,
+                      ),
                     ),
                   ),
                 ],
@@ -284,10 +304,8 @@ class _LocationsPageState extends State<LocationsPage> {
               ...documents.map((document) {
                 final data = document.data();
 
-                final name =
-                    data['name'] as String? ?? '';
-                final address =
-                    data['address'] as String? ?? '';
+                final name = data['name'] as String? ?? '';
+                final address = data['address'] as String? ?? '';
                 final description =
                     data['description'] as String? ?? '';
 
