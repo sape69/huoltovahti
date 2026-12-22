@@ -136,6 +136,64 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     }
   }
 
+  Future<void> _deleteWorkOrder(WorkOrder order) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Poistetaanko työtehtävä?'),
+          content: Text(
+            'Haluatko varmasti poistaa työtehtävän '
+            '"${order.title}"?\n\n'
+            'Poistamista ei voi peruuttaa.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop(false);
+              },
+              child: const Text('Peruuta'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFD84343),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                Navigator.of(dialogContext).pop(true);
+              },
+              child: const Text('Poista'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await _ordersCollection.doc(order.id).delete();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Työtehtävä poistettu.'),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Työtehtävän poistaminen epäonnistui: $error',
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _changeStatus(
     WorkOrder order,
     WorkOrderStatus status,
@@ -152,6 +210,23 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
           ),
         );
       }
+    }
+  }
+
+  void _handleMenuSelection(String value, WorkOrder order) {
+    switch (value) {
+      case 'open':
+        _changeStatus(order, WorkOrderStatus.open);
+        break;
+      case 'inProgress':
+        _changeStatus(order, WorkOrderStatus.inProgress);
+        break;
+      case 'completed':
+        _changeStatus(order, WorkOrderStatus.completed);
+        break;
+      case 'delete':
+        _deleteWorkOrder(order);
+        break;
     }
   }
 
@@ -487,23 +562,42 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                   color: primary,
                 ),
               ),
-              PopupMenuButton<WorkOrderStatus>(
-                tooltip: 'Vaihda tilaa',
-                onSelected: (status) {
-                  _changeStatus(order, status);
+              PopupMenuButton<String>(
+                tooltip: 'Työtehtävän toiminnot',
+                onSelected: (value) {
+                  _handleMenuSelection(value, order);
                 },
                 itemBuilder: (context) => [
                   const PopupMenuItem(
-                    value: WorkOrderStatus.open,
+                    value: 'open',
                     child: Text('Avoin'),
                   ),
                   const PopupMenuItem(
-                    value: WorkOrderStatus.inProgress,
+                    value: 'inProgress',
                     child: Text('Käynnissä'),
                   ),
                   const PopupMenuItem(
-                    value: WorkOrderStatus.completed,
+                    value: 'completed',
                     child: Text('Valmis'),
+                  ),
+                  const PopupMenuDivider(),
+                  const PopupMenuItem(
+                    value: 'delete',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.delete_outline,
+                          color: Color(0xFFD84343),
+                        ),
+                        SizedBox(width: 10),
+                        Text(
+                          'Poista työtehtävä',
+                          style: TextStyle(
+                            color: Color(0xFFD84343),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
                 child: Icon(Icons.more_vert, color: muted),
@@ -649,8 +743,6 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
       _selectedAddress = order.locationAddress;
       _selectedLocationDescription = order.locationDescription;
       _dueDate = order.dueDate;
-
-      // Säilytetään muokattaessa käyttäjän alkuperäinen työn nimi.
       _titleManuallyEdited = true;
     } else {
       _dueDate = DateTime.now().add(const Duration(days: 7));
@@ -822,7 +914,6 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
           );
         }
 
-        // Etsitään vanhan työn kohde, jos se on tallennettu nimellä.
         if (_isEditing && _selectedLocationId == null) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) {
@@ -838,6 +929,7 @@ class _WorkOrderDialogState extends State<_WorkOrderDialog> {
             : null;
 
         return DropdownButtonFormField<String>(
+          key: ValueKey(_selectedLocationId),
           initialValue: selected,
           isExpanded: true,
           decoration: const InputDecoration(
