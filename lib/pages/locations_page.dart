@@ -257,6 +257,75 @@ class _LocationsPageState extends State<LocationsPage> {
     }
   }
 
+  Future<void> _deleteLocation(
+    String companyId,
+    QueryDocumentSnapshot<Map<String, dynamic>> document,
+  ) async {
+    final data = document.data();
+    final name = data['name'] as String? ?? 'Tämä kohde';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Poistetaanko kohde?'),
+          content: Text(
+            'Haluatko varmasti poistaa kohteen "$name"?\n\n'
+            'Poistamista ei voi peruuttaa.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Peruuta'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFD84343),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text('Poista'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      setState(() => _saving = true);
+
+      await _locationsCollection(companyId)
+          .doc(document.id)
+          .delete();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Kohde poistettu.'),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Kohteen poistaminen epäonnistui: $error'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
+  }
+
   Widget _locationList(String companyId) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: _locationsCollection(companyId).snapshots(),
@@ -446,6 +515,8 @@ class _LocationsPageState extends State<LocationsPage> {
                         onSelected: (value) {
                           if (value == 'edit') {
                             _editLocation(companyId, document);
+                          } else if (value == 'delete') {
+                            _deleteLocation(companyId, document);
                           }
                         },
                         itemBuilder: (context) => const [
@@ -456,6 +527,25 @@ class _LocationsPageState extends State<LocationsPage> {
                                 Icon(Icons.edit_outlined),
                                 SizedBox(width: 10),
                                 Text('Muokkaa'),
+                              ],
+                            ),
+                          ),
+                          PopupMenuDivider(),
+                          PopupMenuItem<String>(
+                            value: 'delete',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.delete_outline,
+                                  color: Color(0xFFD84343),
+                                ),
+                                SizedBox(width: 10),
+                                Text(
+                                  'Poista kohde',
+                                  style: TextStyle(
+                                    color: Color(0xFFD84343),
+                                  ),
+                                ),
                               ],
                             ),
                           ),
