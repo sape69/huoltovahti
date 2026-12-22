@@ -7,6 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'firebase_options.dart';
 import 'models/work_order.dart';
 import 'pages/login_page.dart';
+import 'pages/join_requests_page.dart';
 import 'pages/work_orders_page.dart';
 import 'pages/locations_page.dart';
 import 'services/auth_service.dart';
@@ -52,17 +53,15 @@ class AuthGate extends StatelessWidget {
     return StreamBuilder<User?>(
       stream: AuthService.authStateChanges,
       initialData: AuthService.currentUser,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting &&
-            !snapshot.hasData) {
+      builder: (context, authSnapshot) {
+        if (authSnapshot.connectionState == ConnectionState.waiting &&
+            !authSnapshot.hasData) {
           return const Scaffold(
-            body: Center(
-              child: CircularProgressIndicator(),
-            ),
+            body: Center(child: CircularProgressIndicator()),
           );
         }
 
-        if (snapshot.hasError) {
+        if (authSnapshot.hasError) {
           return const Scaffold(
             body: Center(
               child: Text('Kirjautumistilan tarkistaminen epäonnistui.'),
@@ -70,11 +69,51 @@ class AuthGate extends StatelessWidget {
           );
         }
 
-        if (snapshot.data == null) {
+        final user = authSnapshot.data;
+
+        if (user == null) {
           return const LoginPage();
         }
 
-        return const MainPage();
+        return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          future: FirebaseFirestore.instance
+              .collection('companies')
+              .doc(CompanyService.demoCompanyId)
+              .collection('members')
+              .doc(user.uid)
+              .get(),
+          builder: (context, memberSnapshot) {
+            if (memberSnapshot.connectionState ==
+                ConnectionState.waiting) {
+              return const Scaffold(
+                body: Center(
+                  child: CircularProgressIndicator(),
+                ),
+              );
+            }
+
+            if (memberSnapshot.hasError) {
+              return Scaffold(
+                body: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      'Yritysjäsenyyden tarkistaminen epäonnistui. '
+                      '${memberSnapshot.error}',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            if (memberSnapshot.data?.exists == true) {
+              return const MainPage();
+            }
+
+            return const JoinRequestsPage();
+          },
+        );
       },
     );
   }
