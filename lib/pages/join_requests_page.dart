@@ -1,7 +1,7 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../services/auth_service.dart';
@@ -20,8 +20,7 @@ class _JoinRequestsPageState extends State<JoinRequestsPage> {
   static const Color primary = Color(0xFF3157D5);
   static const Color dark = Color(0xFF17233C);
 
-  final TextEditingController nameController =
-      TextEditingController();
+  final TextEditingController nameController = TextEditingController();
 
   final User? user = FirebaseAuth.instance.currentUser;
 
@@ -65,12 +64,22 @@ class _JoinRequestsPageState extends State<JoinRequestsPage> {
     setState(() => sending = true);
 
     try {
-      await FirebaseFirestore.instance
+      final requestRef = FirebaseFirestore.instance
           .collection('companies')
           .doc(companyId)
           .collection('joinRequests')
-          .doc(user!.uid)
-          .set({
+          .doc(user!.uid);
+
+      // Tarkistetaan ensin, onko pyyntö jo olemassa.
+      // Firestore-säännöt eivät salli olemassa olevan pyynnön päivittämistä.
+      final existingRequest = await requestRef.get();
+
+      if (existingRequest.exists) {
+        showMessage('Liittymispyyntösi on jo lähetetty. Odota hyväksyntää.');
+        return;
+      }
+
+      await requestRef.set({
         'uid': user!.uid,
         'email': user!.email,
         'displayName': name,
@@ -78,9 +87,7 @@ class _JoinRequestsPageState extends State<JoinRequestsPage> {
         'status': 'pending',
       });
 
-      showMessage(
-        'Liittymispyyntö lähetetty. Odota hyväksyntää.',
-      );
+      showMessage('Liittymispyyntö lähetetty. Odota hyväksyntää.');
     } on FirebaseException catch (error) {
       showMessage(
         'Pyynnön lähettäminen epäonnistui: ${error.message ?? error.code}',
@@ -139,8 +146,7 @@ class _JoinRequestsPageState extends State<JoinRequestsPage> {
         final data = snapshot.data?.data();
         final role = data?['role'] as String? ?? '';
 
-        final isManager =
-            snapshot.data?.exists == true &&
+        final isManager = snapshot.data?.exists == true &&
             (role == 'owner' || role == 'admin');
 
         if (isManager) {
@@ -223,9 +229,7 @@ class _JoinRequestsPageState extends State<JoinRequestsPage> {
                       )
                     : const Icon(Icons.send),
                 label: Text(
-                  sending
-                      ? 'Lähetetään...'
-                      : 'Lähetä liittymispyyntö',
+                  sending ? 'Lähetetään...' : 'Lähetä liittymispyyntö',
                 ),
               ),
             ),
@@ -285,17 +289,13 @@ class _JoinRequestsPageState extends State<JoinRequestsPage> {
           return ListView.separated(
             padding: const EdgeInsets.all(16),
             itemCount: documents.length,
-            separatorBuilder: (_, __) =>
-                const SizedBox(height: 10),
+            separatorBuilder: (_, __) => const SizedBox(height: 10),
             itemBuilder: (context, index) {
               final data = documents[index].data();
 
-              final name =
-                  data['displayName'] as String? ?? 'Nimetön';
-              final email =
-                  data['email'] as String? ?? '';
-              final uid =
-                  data['uid'] as String? ?? documents[index].id;
+              final name = data['displayName'] as String? ?? 'Nimetön';
+              final email = data['email'] as String? ?? '';
+              final uid = data['uid'] as String? ?? documents[index].id;
 
               return Card(
                 color: Colors.white,
@@ -329,9 +329,7 @@ class _JoinRequestsPageState extends State<JoinRequestsPage> {
                             await Clipboard.setData(
                               ClipboardData(text: uid),
                             );
-                            showMessage(
-                              'UID kopioitu.',
-                            );
+                            showMessage('UID kopioitu.');
                           },
                           icon: const Icon(Icons.copy),
                           label: const Text('Kopioi UID'),
